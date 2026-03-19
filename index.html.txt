@@ -1,0 +1,731 @@
+import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { 
+  Coffee, 
+  Utensils, 
+  ShoppingBag, 
+  CheckCircle, 
+  Clock, 
+  ChefHat, 
+  Banknote, 
+  Plus, 
+  Minus,
+  Store,
+  QrCode,
+  Trash2,
+  Settings,
+  Pizza,
+  IceCream,
+  Beer,
+  Cake,
+  Flame,
+  Upload,
+  ImageIcon,
+  Check,
+  Smartphone,
+  ArrowRight,
+  Hash,
+  Eye,
+  X,
+  XCircle,
+  PlusCircle,
+  AlertCircle,
+  User,
+  RotateCcw,
+  Lock,
+  Unlock,
+  ChevronRight
+} from 'lucide-react';
+
+// --- ICON MAPPING ---
+const LOGO_ICONS = {
+  Coffee: Coffee,
+  Utensils: Utensils,
+  Pizza: Pizza,
+  IceCream: IceCream,
+  Beer: Beer,
+  Cake: Cake,
+  Flame: Flame
+};
+
+const INITIAL_MENU = [
+  { id: 1, name: 'Espresso', price: 120, category: 'Beverages', description: 'Strong, concentrated classic coffee.', inStock: true },
+  { id: 2, name: 'Cappuccino', price: 180, category: 'Beverages', description: 'Espresso with steamed milk and thick foam.', inStock: true },
+  { id: 4, name: 'Grilled Cheese Sandwich', price: 250, category: 'Food', description: 'Crisp sourdough with melted cheddar and mozzarella.', inStock: true },
+  { id: 6, name: 'Chocolate Chip Muffin', price: 150, category: 'Dessert', description: 'Freshly baked muffin loaded with chocolate chips.', inStock: false },
+];
+
+const INITIAL_CATEGORIES = ['Food', 'Beverages', 'Dessert'];
+
+export default function App() {
+  const [view, setView] = useState('customer');
+  const [isHostAuthenticated, setIsHostAuthenticated] = useState(false);
+  const [showPinModal, setShowPinModal] = useState(false);
+  const [hostPin, setHostPin] = useState('1234'); // Default PIN
+  const [pinInput, setPinInput] = useState('');
+  const [pinError, setPinError] = useState(false);
+
+  const [cafeName, setCafeName] = useState('BREW & BITE CAFE');
+  const [logoType, setLogoType] = useState('Coffee');
+  const [customLogo, setCustomLogo] = useState(null); 
+  const [menuItems, setMenuItems] = useState(INITIAL_MENU);
+  const [categories, setCategories] = useState(INITIAL_CATEGORIES);
+  const [orders, setOrders] = useState([]);
+
+  // UPI Settings
+  const [upiMethod, setUpiMethod] = useState('id'); 
+  const [upiId, setUpiId] = useState('cafe@okaxis');
+  const [upiQrImage, setUpiQrImage] = useState(null);
+
+  const handlePlaceOrder = (newOrder) => {
+    setOrders(prev => [{ ...newOrder, id: Date.now(), status: 'Pending', timestamp: new Date() }, ...prev]);
+  };
+
+  const handleUpdateOrderStatus = (orderId, newStatus) => {
+    setOrders(prev => prev.map(order => 
+      order.id === orderId ? { ...order, status: newStatus } : order
+    ));
+  };
+
+  // Logic: Always show PIN modal when clicking Staff Portal
+  const handleHostAccess = () => {
+    setPinInput('');
+    setPinError(false);
+    setShowPinModal(true);
+  };
+
+  const verifyPin = (e) => {
+    e.preventDefault();
+    if (pinInput === hostPin) {
+      setIsHostAuthenticated(true);
+      setView('host');
+      setShowPinModal(false);
+      setPinInput('');
+      setPinError(false);
+    } else {
+      setPinError(true);
+      setPinInput('');
+      setTimeout(() => setPinError(false), 2000);
+    }
+  };
+
+  // Logout/Exit Logic: Clears auth state so next entry requires PIN
+  const handleExitPanel = () => {
+    setIsHostAuthenticated(false);
+    setView('customer');
+  };
+
+  const Logo = ({ className = "w-6 h-6" }) => {
+    if (customLogo) {
+      return <img src={customLogo} alt="Logo" className={`${className} object-contain rounded-sm`} />;
+    }
+    const Icon = LOGO_ICONS[logoType] || Coffee;
+    return <Icon className={`${className} text-amber-500`} />;
+  };
+
+  return (
+    <div className="min-h-screen bg-stone-50 text-stone-800 font-sans pb-20">
+      {/* PIN MODAL */}
+      {showPinModal && (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-stone-900/95 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-white w-full max-w-sm rounded-[2.5rem] shadow-2xl p-8 animate-in zoom-in-95 duration-300">
+            <div className="text-center mb-8">
+              <div className="w-16 h-16 bg-stone-100 rounded-2xl flex items-center justify-center mx-auto mb-4 border border-stone-100">
+                <Lock className="w-8 h-8 text-stone-900" />
+              </div>
+              <h3 className="text-xl font-black uppercase tracking-tight">Host Access</h3>
+              <p className="text-stone-400 text-xs font-bold mt-1">Enter 4-digit staff PIN</p>
+            </div>
+            
+            <form onSubmit={verifyPin} className="space-y-6">
+              <div className="relative">
+                <input 
+                  type="password" 
+                  maxLength={4}
+                  inputMode="numeric"
+                  value={pinInput}
+                  onChange={(e) => setPinInput(e.target.value)}
+                  placeholder="••••"
+                  autoFocus
+                  className={`w-full text-center text-4xl tracking-[1em] py-4 bg-stone-50 rounded-2xl border-2 outline-none transition-all ${pinError ? 'border-red-500 bg-red-50 text-red-500 animate-shake' : 'border-stone-100 focus:border-stone-900'}`}
+                />
+                {pinError && <p className="text-center text-red-500 text-[10px] font-black uppercase mt-2">Incorrect PIN</p>}
+              </div>
+              
+              <div className="grid grid-cols-2 gap-3">
+                <button type="button" onClick={() => setShowPinModal(false)} className="py-4 rounded-xl font-black text-stone-400 hover:text-stone-600 transition-colors">Cancel</button>
+                <button type="submit" className="bg-stone-900 text-white py-4 rounded-xl font-black shadow-lg hover:bg-black transition-all">Unlock</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      <nav className="bg-stone-900 text-stone-100 p-4 shadow-md sticky top-0 z-50">
+        <div className="max-w-7xl mx-auto flex justify-between items-center">
+          <div className="flex items-center space-x-3">
+            <Logo className="w-8 h-8" />
+            <span className="text-xl font-bold tracking-wider uppercase truncate max-w-[200px] md:max-w-none">
+              {cafeName}
+            </span>
+          </div>
+          
+          {/* STAFF PORTAL / EXIT PANEL BUTTON IN TOP RIGHT */}
+          {view === 'host' ? (
+             <button 
+              onClick={handleExitPanel}
+              className="px-4 py-2 bg-stone-800 rounded-xl text-xs font-black uppercase tracking-widest hover:bg-red-900 transition-colors border border-white/10"
+            >
+              Exit Panel
+            </button>
+          ) : (
+            <button 
+              onClick={handleHostAccess}
+              className="flex items-center space-x-2 text-[10px] font-black text-stone-300 uppercase tracking-widest bg-white/5 px-4 py-2 rounded-xl border border-white/10 hover:bg-white/10 transition-all"
+            >
+              <ChefHat className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Staff Portal</span>
+            </button>
+          )}
+        </div>
+      </nav>
+
+      <main className="max-w-7xl mx-auto p-4 md:p-6">
+        {view === 'customer' ? (
+          <CustomerPanel 
+            cafeName={cafeName}
+            Logo={Logo}
+            menuItems={menuItems} 
+            categories={categories} 
+            onPlaceOrder={handlePlaceOrder}
+            upiSettings={{ method: upiMethod, id: upiId, qr: upiQrImage }}
+          />
+        ) : (
+          <HostPanel 
+            cafeName={cafeName}
+            setCafeName={setCafeName}
+            logoType={logoType}
+            setLogoType={setLogoType}
+            customLogo={customLogo}
+            setCustomLogo={setCustomLogo}
+            orders={orders} 
+            menuItems={menuItems}
+            categories={categories}
+            onUpdateStatus={handleUpdateOrderStatus} 
+            onUpdateMenu={setMenuItems}
+            onUpdateCategories={setCategories}
+            upiSettings={{ method: upiMethod, id: upiId, qr: upiQrImage }}
+            setUpiSettings={(settings) => {
+              if (settings.method !== undefined) setUpiMethod(settings.method);
+              if (settings.id !== undefined) setUpiId(settings.id);
+              if (settings.qr !== undefined) setUpiQrImage(settings.qr);
+            }}
+            hostPin={hostPin}
+            setHostPin={setHostPin}
+          />
+        )}
+      </main>
+    </div>
+  );
+}
+
+// ... Rest of the sub-components (CustomerPanel, HostPanel) remain unchanged logic-wise
+function CustomerPanel({ cafeName, Logo, menuItems, categories, onPlaceOrder, upiSettings }) {
+  const [cart, setCart] = useState([]);
+  const [name, setName] = useState('');
+  const [tableNumber, setTableNumber] = useState('');
+  const [hasOrderedBefore, setHasOrderedBefore] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState('UPI');
+  const [orderSuccess, setOrderSuccess] = useState(false);
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [showVerificationStep, setShowVerificationStep] = useState(false);
+  const [utrNumber, setUtrNumber] = useState('');
+  const [paymentSS, setPaymentSS] = useState(null);
+  const ssInputRef = useRef(null);
+
+  useEffect(() => {
+    const savedName = localStorage.getItem('customerName');
+    const savedTable = localStorage.getItem('tableNumber');
+    if (savedName && savedTable) {
+      setName(savedName);
+      setTableNumber(savedTable);
+      setHasOrderedBefore(true);
+    }
+  }, []);
+
+  const addToCart = (item) => {
+    if (!item.inStock) return;
+    setCart(prev => {
+      const existing = prev.find(i => i.id === item.id);
+      if (existing) return prev.map(i => i.id === item.id ? { ...i, quantity: i.quantity + 1 } : i);
+      return [...prev, { ...item, quantity: 1 }];
+    });
+    setOrderSuccess(false);
+  };
+
+  const updateQuantity = (id, delta) => {
+    setCart(prev => prev.map(item => {
+      if (item.id === id) {
+        const newQuantity = item.quantity + delta;
+        return newQuantity > 0 ? { ...item, quantity: newQuantity } : item;
+      }
+      return item;
+    }).filter(item => item.quantity > 0));
+  };
+
+  const calculations = useMemo(() => {
+    const total = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+    return { total };
+  }, [cart]);
+
+  const initiateOrder = (e) => {
+    e.preventDefault();
+    if (cart.length === 0 || !name || !tableNumber) return;
+    if (paymentMethod === 'UPI') {
+      setShowPaymentModal(true);
+      setShowVerificationStep(false);
+    } else {
+      processFinalOrder();
+    }
+  };
+
+  const handleSSUpload = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => setPaymentSS(reader.result);
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const processFinalOrder = () => {
+    onPlaceOrder({
+      customerName: name,
+      tableNumber,
+      items: [...cart],
+      paymentMethod,
+      calculations,
+      verification: paymentMethod === 'UPI' ? { utr: utrNumber, screenshot: paymentSS } : null
+    });
+    localStorage.setItem('customerName', name);
+    localStorage.setItem('tableNumber', tableNumber);
+    setHasOrderedBefore(true);
+    setCart([]);
+    setUtrNumber('');
+    setPaymentSS(null);
+    setOrderSuccess(true);
+    setShowPaymentModal(false);
+    setShowVerificationStep(false);
+  };
+
+  const resetIdentity = () => {
+    localStorage.removeItem('customerName');
+    localStorage.removeItem('tableNumber');
+    setName('');
+    setTableNumber('');
+    setHasOrderedBefore(false);
+  };
+
+  if (orderSuccess) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 text-center animate-in fade-in zoom-in duration-300">
+        <div className="bg-green-100 text-green-700 p-6 rounded-full mb-6 shadow-xl shadow-green-100">
+          <CheckCircle className="w-16 h-16" />
+        </div>
+        <h2 className="text-3xl font-black text-stone-900 mb-2">Order Confirmed!</h2>
+        <p className="text-stone-500 mb-8 max-w-xs mx-auto">Thank you, {name}! Your order from {cafeName} is being verified and prepared.</p>
+        <button onClick={() => setOrderSuccess(false)} className="bg-stone-900 text-white px-10 py-4 rounded-2xl font-black hover:bg-black transition-all shadow-xl">Order More</button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col lg:flex-row gap-8">
+      {/* Payment Modal */}
+      {showPaymentModal && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-stone-900/90 backdrop-blur-md animate-in fade-in duration-200">
+          <div className="bg-white w-full max-w-md rounded-[2.5rem] shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300 border border-white/20">
+            {!showVerificationStep ? (
+              <>
+                <div className="bg-blue-600 p-8 text-white text-center">
+                  <div className="inline-flex p-3 bg-white/20 rounded-2xl mb-4 backdrop-blur-sm">
+                    <Smartphone className="w-8 h-8 text-white" />
+                  </div>
+                  <h3 className="text-2xl font-black uppercase tracking-tight">Step 1: Payment</h3>
+                  <p className="text-blue-100 text-sm mt-1 font-medium">Please pay ₹{calculations.total} to proceed</p>
+                </div>
+                <div className="p-8 flex flex-col items-center">
+                  {upiSettings.method === 'qr' && upiSettings.qr ? (
+                    <div className="bg-white p-4 rounded-3xl border-2 border-stone-100 shadow-sm mb-6">
+                      <img src={upiSettings.qr} alt="UPI QR" className="w-48 h-48 object-contain" />
+                    </div>
+                  ) : (
+                    <div className="w-full bg-blue-50 border-2 border-blue-100 rounded-2xl p-6 mb-6 text-center">
+                       <p className="text-[10px] font-black text-blue-400 uppercase tracking-widest mb-2">Merchant UPI ID</p>
+                       <p className="text-xl font-black text-blue-900 break-all select-all">{upiSettings.id || 'cafe@okaxis'}</p>
+                    </div>
+                  )}
+                  <div className="grid grid-cols-1 gap-3 w-full">
+                    <button onClick={() => setShowVerificationStep(true)} className="bg-blue-600 hover:bg-blue-700 text-white py-5 rounded-2xl font-black shadow-xl shadow-blue-200 flex items-center justify-center space-x-3 transition-all group">
+                      <span className="text-lg">I have Paid</span>
+                      <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                    </button>
+                    <button onClick={() => setShowPaymentModal(false)} className="py-3 rounded-2xl text-stone-400 font-bold hover:text-stone-600 transition-colors text-sm">Cancel</button>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="bg-emerald-600 p-8 text-white text-center relative">
+                  <button onClick={() => setShowVerificationStep(false)} className="absolute left-6 top-8 p-1 hover:bg-white/20 rounded-lg transition-colors"><X className="w-5 h-5" /></button>
+                  <div className="inline-flex p-3 bg-white/20 rounded-2xl mb-4 backdrop-blur-sm"><CheckCircle className="w-8 h-8 text-white" /></div>
+                  <h3 className="text-2xl font-black uppercase tracking-tight">Step 2: Verify</h3>
+                  <p className="text-emerald-100 text-sm mt-1 font-medium">Add payment details for verification</p>
+                </div>
+                <div className="p-8 space-y-6">
+                  <div>
+                    <label className="block text-[10px] font-black text-stone-400 uppercase tracking-widest mb-2">UTR / Transaction Number (Optional)</label>
+                    <div className="relative">
+                      <Hash className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-300" />
+                      <input type="text" placeholder="12 digit number" value={utrNumber} onChange={e => setUtrNumber(e.target.value)} className="w-full bg-stone-50 border-2 border-stone-100 pl-11 pr-4 py-4 rounded-2xl font-black focus:border-emerald-500 outline-none transition-all"/>
+                    </div>
+                  </div>
+                  <div className="relative">
+                    <div onClick={() => ssInputRef.current.click()} className={`h-32 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center cursor-pointer transition-all overflow-hidden ${paymentSS ? 'border-emerald-500 bg-emerald-50' : 'border-stone-200 bg-stone-50 hover:bg-stone-100'}`}>
+                      {paymentSS ? <img src={paymentSS} alt="SS" className="h-full w-full object-cover opacity-80" /> : <><ImageIcon className="w-8 h-8 text-stone-300 mb-2" /><span className="text-[10px] font-black text-stone-400 uppercase">Tap to upload screenshot</span></>}
+                    </div>
+                    <input type="file" ref={ssInputRef} onChange={handleSSUpload} className="hidden" accept="image/*" />
+                  </div>
+                  <button disabled={!utrNumber && !paymentSS} onClick={processFinalOrder} className={`w-full py-5 rounded-2xl font-black shadow-xl transition-all flex items-center justify-center space-x-3 ${(!utrNumber && !paymentSS) ? 'bg-stone-100 text-stone-300 cursor-not-allowed' : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-200'}`}>
+                    <span>Finalize Order</span>
+                    <Check className="w-5 h-5" />
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      <div className="flex-1">
+        <h1 className="text-3xl font-black text-stone-900 mb-6 flex items-center">
+          <Utensils className="w-8 h-8 mr-3 text-amber-500" /> Menu
+        </h1>
+        {categories.map(category => {
+          const items = menuItems.filter(i => i.category === category);
+          if (items.length === 0) return null;
+          return (
+            <div key={category} className="mb-10">
+              <h2 className="text-xl font-black text-stone-700 mb-4 flex items-center uppercase tracking-tight">
+                <span className="w-2 h-6 bg-amber-500 rounded-full mr-3"></span>
+                {category}
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {items.map(item => (
+                  <div key={item.id} onClick={() => addToCart(item)} className={`bg-white p-5 rounded-[2rem] shadow-sm border transition-all cursor-pointer group relative ${item.inStock ? 'border-stone-100 hover:shadow-xl hover:border-amber-200 hover:-translate-y-1 active:scale-95' : 'border-stone-100 opacity-60 grayscale-[0.8]'}`}>
+                    {!item.inStock && (
+                      <div className="absolute top-4 right-4 z-10">
+                        <span className="bg-red-50 text-red-500 text-[10px] font-black px-2 py-1 rounded-lg uppercase tracking-widest border border-red-100">Out of Stock</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between items-start mb-2">
+                      <h3 className={`font-black text-lg ${item.inStock ? 'text-stone-800' : 'text-stone-400'}`}>{item.name}</h3>
+                      <span className={`font-black text-lg ${item.inStock ? 'text-stone-900' : 'text-stone-400'}`}>₹{item.price}</span>
+                    </div>
+                    <p className={`text-sm leading-relaxed ${item.inStock ? 'text-stone-500' : 'text-stone-400'}`}>{item.description}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="lg:w-96 w-full">
+        <div className="bg-white rounded-[2.5rem] shadow-2xl border border-stone-200 sticky top-24 overflow-hidden">
+          <div className="bg-stone-900 text-white p-6 flex items-center justify-between">
+            <h2 className="font-black text-lg flex items-center uppercase tracking-tighter"><ShoppingBag className="w-5 h-5 mr-3 text-amber-500" /> Your Order</h2>
+            <span className="bg-amber-500 text-stone-900 text-xs font-black px-3 py-1 rounded-full">{cart.length}</span>
+          </div>
+          
+          <div className="p-6 max-h-[350px] overflow-y-auto bg-stone-50/50">
+            {cart.length === 0 ? (
+              <div className="text-center py-12">
+                <div className="w-16 h-16 bg-stone-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <ShoppingBag className="w-6 h-6 text-stone-300" />
+                </div>
+                <p className="text-stone-400 text-sm font-bold">Hungry? Add something!</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {cart.map(item => (
+                  <div key={item.id} className="bg-white p-4 rounded-2xl border border-stone-100 flex justify-between items-center shadow-sm">
+                    <div className="flex-1">
+                      <div className="text-sm font-black text-stone-800">{item.name}</div>
+                      <div className="text-xs font-bold text-stone-400">₹{item.price}</div>
+                    </div>
+                    <div className="flex items-center bg-stone-50 rounded-xl p-1 border border-stone-100">
+                      <button onClick={() => updateQuantity(item.id, -1)} className="p-1.5 hover:bg-white rounded-lg text-stone-400 transition-colors"><Minus className="w-3 h-3"/></button>
+                      <span className="text-sm font-black w-6 text-center">{item.quantity}</span>
+                      <button onClick={() => updateQuantity(item.id, 1)} className="p-1.5 hover:bg-white rounded-lg text-stone-400 transition-colors"><Plus className="w-3 h-3"/></button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          
+          {cart.length > 0 && (
+            <div className="p-6 bg-white border-t border-stone-100 space-y-4">
+               {hasOrderedBefore && (
+                 <div className="bg-stone-50 border border-stone-100 p-3 rounded-2xl flex items-center justify-between mb-2">
+                    <div className="flex items-center space-x-2">
+                      <div className="w-8 h-8 bg-amber-100 rounded-lg flex items-center justify-center">
+                        <User className="w-4 h-4 text-amber-600" />
+                      </div>
+                      <div className="text-left">
+                        <p className="text-[10px] font-black text-stone-400 uppercase leading-none">Ordering as</p>
+                        <p className="text-xs font-black text-stone-800 truncate max-w-[120px]">{name} (Table {tableNumber})</p>
+                      </div>
+                    </div>
+                    <button onClick={resetIdentity} className="p-2 hover:bg-stone-200 rounded-xl transition-colors text-stone-400 hover:text-stone-600">
+                      <RotateCcw className="w-4 h-4" />
+                    </button>
+                 </div>
+               )}
+
+               <div className="flex justify-between font-black text-3xl text-stone-900 tracking-tighter">
+                 <span className="text-stone-400">Total</span>
+                 <span>₹{calculations.total}</span>
+               </div>
+               
+               <div className="space-y-3">
+                 {!hasOrderedBefore && (
+                   <div className="space-y-3">
+                     <input type="text" placeholder="Your Name" value={name} onChange={e => setName(e.target.value)} className="w-full bg-stone-50 border-2 border-stone-100 p-4 rounded-2xl font-bold text-sm outline-none focus:border-amber-500"/>
+                     <input type="number" placeholder="Table Number" value={tableNumber} onChange={e => setTableNumber(e.target.value)} className="w-full bg-stone-50 border-2 border-stone-100 p-4 rounded-2xl font-bold text-sm outline-none focus:border-amber-500"/>
+                   </div>
+                 )}
+                 
+                 <div className="p-1 bg-stone-100 rounded-2xl flex">
+                    <button onClick={() => setPaymentMethod('UPI')} className={`flex-1 py-3 rounded-xl text-xs font-black uppercase transition-all flex items-center justify-center ${paymentMethod === 'UPI' ? 'bg-white text-blue-600 shadow-md' : 'text-stone-400'}`}>
+                      <Smartphone className="w-3.5 h-3.5 mr-2" /> UPI
+                    </button>
+                    <button onClick={() => setPaymentMethod('Cash')} className={`flex-1 py-3 rounded-xl text-xs font-black uppercase transition-all flex items-center justify-center ${paymentMethod === 'Cash' ? 'bg-white text-stone-900 shadow-md' : 'text-stone-400'}`}>
+                      <Banknote className="w-3.5 h-3.5 mr-2" /> Counter
+                    </button>
+                 </div>
+                 
+                 <button onClick={initiateOrder} className={`w-full py-5 rounded-2xl font-black shadow-xl transition-all flex items-center justify-center space-x-2 ${paymentMethod === 'UPI' ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-blue-100' : 'bg-stone-900 hover:bg-black text-white'}`}>
+                   <span>{paymentMethod === 'UPI' ? 'Continue to Pay' : 'Place Order'}</span>
+                   <ArrowRight className="w-5 h-5" />
+                 </button>
+               </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function HostPanel({ cafeName, setCafeName, logoType, setLogoType, customLogo, setCustomLogo, orders, menuItems, categories, onUpdateStatus, onUpdateMenu, onUpdateCategories, upiSettings, setUpiSettings, hostPin, setHostPin }) {
+  const [tab, setTab] = useState('orders');
+  const [selectedImage, setSelectedImage] = useState(null);
+  const [newItem, setNewItem] = useState({ name: '', price: '', category: categories[0] || '', description: '', inStock: true });
+  const [editingPin, setEditingPin] = useState(false);
+  const [newPinValue, setNewPinValue] = useState(hostPin);
+  
+  const logoInputRef = useRef(null);
+  const upiInputRef = useRef(null);
+
+  const toggleStock = (id) => {
+    onUpdateMenu(menuItems.map(item => item.id === id ? { ...item, inStock: !item.inStock } : item));
+  };
+
+  const handleAddNewItem = () => {
+    if (!newItem.name || !newItem.price) return;
+    onUpdateMenu([...menuItems, { ...newItem, id: Date.now(), price: Number(newItem.price) }]);
+    setNewItem({ name: '', price: '', category: categories[0] || '', description: '', inStock: true });
+  };
+
+  const handleImageUpload = (e, target) => {
+    const file = e.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        if (target === 'logo') { setCustomLogo(reader.result); setLogoType(null); }
+        else if (target === 'upi') { setUpiSettings({ qr: reader.result, method: 'qr' }); }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const getStatusStyles = (status) => {
+    switch(status) {
+      case 'Pending':
+        return { card: 'bg-[#1e293b] border-[#334155]', header: 'bg-[#0f172a]/80 text-white', textMain: 'text-white', textMuted: 'text-slate-400', badge: 'bg-red-500/20 text-red-400', itemText: 'text-slate-200', totalText: 'text-white' };
+      case 'Preparing':
+        return { card: 'bg-[#27272a] border-[#3f3f46]', header: 'bg-amber-600/20 text-amber-500', textMain: 'text-white', textMuted: 'text-zinc-400', badge: 'bg-amber-500/20 text-amber-500', itemText: 'text-zinc-200', totalText: 'text-amber-500' };
+      case 'Completed':
+        return { card: 'bg-[#064e3b] border-[#065f46]', header: 'bg-emerald-950/50 text-emerald-400', textMain: 'text-white', textMuted: 'text-emerald-300/60', badge: 'bg-emerald-400/20 text-emerald-400', itemText: 'text-emerald-50', totalText: 'text-emerald-400' };
+      case 'Declined':
+        return { card: 'bg-red-950 border-red-900 opacity-80', header: 'bg-red-900/40 text-red-300', textMain: 'text-red-100', textMuted: 'text-red-400', badge: 'bg-red-500/20 text-red-400', itemText: 'text-red-200 line-through', totalText: 'text-red-400' };
+      default:
+        return { card: 'bg-white border-stone-100', header: 'bg-stone-50 text-stone-900', textMain: 'text-stone-900', textMuted: 'text-stone-500', badge: 'bg-stone-100', itemText: 'text-stone-800', totalText: 'text-stone-900' };
+    }
+  };
+
+  return (
+    <div className="pb-20">
+      {selectedImage && (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/95 animate-in fade-in duration-200">
+           <button onClick={() => setSelectedImage(null)} className="absolute top-6 right-6 text-white bg-white/10 p-4 rounded-full hover:bg-white/20 transition-all"><X className="w-8 h-8" /></button>
+           <img src={selectedImage} alt="Payment SS" className="max-w-full max-h-[85vh] object-contain rounded-xl shadow-2xl" />
+        </div>
+      )}
+
+      <div className="flex space-x-2 mb-8 bg-white p-2 rounded-2xl shadow-sm border border-stone-200 overflow-x-auto no-scrollbar">
+        <button onClick={() => setTab('orders')} className={`px-6 py-3 rounded-xl font-black text-sm transition-all whitespace-nowrap flex items-center ${tab === 'orders' ? 'bg-stone-900 text-white shadow-lg' : 'text-stone-500 hover:bg-stone-50'}`}>
+          <Clock className="w-4 h-4 mr-2" /> Live Orders
+        </button>
+        <button onClick={() => setTab('menu')} className={`px-6 py-3 rounded-xl font-black text-sm transition-all whitespace-nowrap flex items-center ${tab === 'menu' ? 'bg-stone-900 text-white shadow-lg' : 'text-stone-500 hover:bg-stone-50'}`}>
+          <Utensils className="w-4 h-4 mr-2" /> Menu Editor
+        </button>
+        <button onClick={() => setTab('settings')} className={`px-6 py-3 rounded-xl font-black text-sm transition-all whitespace-nowrap flex items-center ${tab === 'settings' ? 'bg-stone-900 text-white shadow-lg' : 'text-stone-500 hover:bg-stone-50'}`}>
+          <Settings className="w-4 h-4 mr-2" /> Security & Branding
+        </button>
+      </div>
+
+      {tab === 'orders' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {orders.length === 0 && <div className="col-span-full py-32 text-center text-stone-300 font-black uppercase tracking-widest text-xl opacity-50">No orders yet</div>}
+          {orders.map(order => {
+            const styles = getStatusStyles(order.status);
+            return (
+              <div key={order.id} className={`${styles.card} rounded-[2rem] shadow-xl border-2 overflow-hidden flex flex-col transition-all duration-300`}>
+                <div className={`p-6 border-b border-white/5 flex justify-between items-start ${styles.header}`}>
+                  <div>
+                    <div className="text-2xl font-black tracking-tighter flex items-center uppercase">Table {order.tableNumber}</div>
+                    <div className={`text-sm font-bold ${styles.textMuted}`}>{order.customerName}</div>
+                  </div>
+                  <select value={order.status} onChange={(e) => onUpdateStatus(order.id, e.target.value)} className="text-xs font-black border-2 border-white/10 rounded-xl p-2 bg-black/20 text-white backdrop-blur-md cursor-pointer">
+                    <option value="Pending">Pending</option>
+                    <option value="Preparing">Preparing</option>
+                    <option value="Completed">Completed</option>
+                    <option value="Declined">Declined</option>
+                  </select>
+                </div>
+                <div className="p-6">
+                   {order.paymentMethod === 'UPI' && (
+                     <div className={`mb-4 p-4 rounded-2xl border ${order.status === 'Declined' ? 'bg-red-500/10 border-red-500/20' : 'bg-blue-500/10 border-blue-500/20'}`}>
+                        <div className="flex justify-between items-center mb-2">
+                           <span className={`text-[10px] font-black uppercase ${order.status === 'Declined' ? 'text-red-400' : 'text-blue-400'}`}>UPI PAID</span>
+                           {order.verification?.screenshot && <button onClick={() => setSelectedImage(order.verification.screenshot)} className="text-[10px] font-black text-white bg-white/10 px-2 py-1 rounded-md uppercase">View</button>}
+                        </div>
+                        <div className="text-xs font-black text-white/80">UTR: {order.verification?.utr || 'N/A'}</div>
+                     </div>
+                   )}
+                  <div className="space-y-2 mb-4">
+                    {order.items.map((item, i) => (
+                      <div key={i} className="flex justify-between text-sm"><span className={styles.itemText}>{item.quantity}x {item.name}</span><span className={styles.textMuted}>₹{item.price * item.quantity}</span></div>
+                    ))}
+                  </div>
+                  <div className="flex justify-between items-center pt-4 border-t border-white/5"><span className={`text-[10px] font-black uppercase ${styles.textMuted}`}>Total</span><span className={`text-2xl font-black ${styles.totalText}`}>₹{order.calculations.total}</span></div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {tab === 'menu' && (
+        <div className="space-y-6">
+          <div className="bg-white p-8 rounded-[2.5rem] border border-stone-200">
+            <h3 className="text-lg font-black mb-6 uppercase">Add Item</h3>
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <input type="text" placeholder="Name" value={newItem.name} onChange={e => setNewItem({...newItem, name: e.target.value})} className="bg-stone-50 border border-stone-100 p-4 rounded-xl font-bold text-sm outline-none focus:border-stone-900"/>
+              <input type="number" placeholder="Price" value={newItem.price} onChange={e => setNewItem({...newItem, price: e.target.value})} className="bg-stone-50 border border-stone-100 p-4 rounded-xl font-bold text-sm outline-none focus:border-stone-900"/>
+              <select value={newItem.category} onChange={e => setNewItem({...newItem, category: e.target.value})} className="bg-stone-50 border border-stone-100 p-4 rounded-xl font-bold text-sm outline-none focus:border-stone-900">
+                {categories.map(c => <option key={c} value={c}>{c}</option>)}
+              </select>
+              <button onClick={handleAddNewItem} className="bg-stone-900 text-white font-black rounded-xl py-4 hover:bg-black">Add to Menu</button>
+            </div>
+          </div>
+          <div className="bg-white rounded-[2.5rem] border border-stone-200 overflow-hidden">
+            <table className="w-full text-left">
+              <thead className="bg-stone-50"><tr className="text-[10px] font-black uppercase text-stone-400 tracking-widest"><th className="px-8 py-4">Item</th><th className="px-8 py-4 text-center">Category</th><th className="px-8 py-4 text-center">Stock</th><th className="px-8 py-4 text-right">Price</th><th className="px-8 py-4"></th></tr></thead>
+              <tbody>
+                {menuItems.map(item => (
+                  <tr key={item.id} className="border-t border-stone-50">
+                    <td className="px-8 py-4"><div className="font-black text-stone-800">{item.name}</div></td>
+                    <td className="px-8 py-4 text-center"><span className="text-[10px] font-black bg-stone-100 px-2 py-1 rounded uppercase">{item.category}</span></td>
+                    <td className="px-8 py-4 text-center"><button onClick={() => toggleStock(item.id)} className={`w-10 h-5 rounded-full relative transition-colors ${item.inStock ? 'bg-emerald-500' : 'bg-stone-200'}`}><span className={`absolute top-1 w-3 h-3 bg-white rounded-full transition-all ${item.inStock ? 'left-6' : 'left-1'}`} /></button></td>
+                    <td className="px-8 py-4 text-right font-black">₹{item.price}</td>
+                    <td className="px-8 py-4 text-right"><button onClick={() => onUpdateMenu(menuItems.filter(i => i.id !== item.id))} className="text-stone-300 hover:text-red-500 p-2"><Trash2 className="w-4 h-4" /></button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {tab === 'settings' && (
+        <div className="max-w-2xl mx-auto space-y-6">
+          {/* SECURITY SETTINGS */}
+          <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-stone-200">
+            <div className="flex items-center justify-between mb-8">
+              <h3 className="text-xl font-black text-stone-900 uppercase tracking-tighter flex items-center">
+                <Lock className="w-5 h-5 mr-3 text-red-500" /> Security
+              </h3>
+              {!editingPin ? (
+                <button onClick={() => setEditingPin(true)} className="text-xs font-black text-blue-600 uppercase">Change PIN</button>
+              ) : (
+                <div className="flex space-x-3">
+                  <button onClick={() => { setEditingPin(false); setNewPinValue(hostPin); }} className="text-xs font-black text-stone-400 uppercase">Cancel</button>
+                  <button onClick={() => { setHostPin(newPinValue); setEditingPin(false); }} className="text-xs font-black text-emerald-600 uppercase">Save</button>
+                </div>
+              )}
+            </div>
+            
+            <div className="p-6 bg-stone-50 rounded-3xl border border-stone-100">
+              <label className="block text-[10px] font-black text-stone-400 uppercase tracking-widest mb-2">Staff Portal PIN</label>
+              {editingPin ? (
+                <input 
+                  type="password" 
+                  maxLength={4}
+                  value={newPinValue}
+                  onChange={(e) => setNewPinValue(e.target.value)}
+                  className="w-full bg-white border-2 border-stone-900 p-4 rounded-xl font-black text-2xl tracking-[1em] text-center"
+                />
+              ) : (
+                <div className="flex items-center space-x-2">
+                  <span className="text-2xl font-black tracking-widest text-stone-900">••••</span>
+                  <span className="text-[10px] text-stone-400 font-bold ml-4">(PIN required for host access)</span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-stone-200">
+            <h3 className="text-xl font-black text-stone-900 mb-8 uppercase tracking-tighter">Branding</h3>
+            <div className="space-y-6">
+              <div><label className="block text-[10px] font-black text-stone-400 uppercase mb-2">Cafe Name</label><input type="text" value={cafeName} onChange={e => setCafeName(e.target.value)} className="w-full bg-stone-50 border border-stone-100 p-4 rounded-xl font-black outline-none focus:border-stone-900"/></div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                   <label className="block text-[10px] font-black text-stone-400 uppercase mb-2">Custom Logo</label>
+                   <div onClick={() => logoInputRef.current.click()} className="aspect-square rounded-2xl border-2 border-dashed border-stone-100 bg-stone-50 flex items-center justify-center cursor-pointer overflow-hidden">{customLogo ? <img src={customLogo} className="w-full h-full object-contain p-2" /> : <Upload className="w-6 h-6 text-stone-200" />}</div>
+                   <input type="file" ref={logoInputRef} onChange={(e) => handleImageUpload(e, 'logo')} className="hidden" accept="image/*" />
+                </div>
+                <div>
+                   <label className="block text-[10px] font-black text-stone-400 uppercase mb-2">Select Icon</label>
+                   <div className="grid grid-cols-3 gap-2">{Object.keys(LOGO_ICONS).map(k => { const I = LOGO_ICONS[k]; return <button key={k} onClick={() => { setLogoType(k); setCustomLogo(null); }} className={`p-3 rounded-lg border ${logoType === k && !customLogo ? 'border-stone-900 bg-stone-100' : 'border-stone-50'}`}><I className="w-4 h-4 mx-auto" /></button>})}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
